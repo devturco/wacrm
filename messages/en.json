@@ -1091,6 +1091,7 @@
       "draft": "Draft",
       "scheduled": "Scheduled",
       "sending": "Sending",
+      "stalled": "Stalled",
       "sent": "Sent",
       "failed": "Failed",
       "pending": "Pending",

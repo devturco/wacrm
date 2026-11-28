@@ -1091,6 +1091,7 @@
       "draft": "Rascunho",
       "scheduled": "Agendado",
       "sending": "Enviando",
+      "stalled": "Parou no meio",
       "sent": "Enviado",
       "failed": "Falhou",
       "pending": "Pendente",

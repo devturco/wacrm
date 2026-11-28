@@ -1091,6 +1091,7 @@
       "draft": "Borrador",
       "scheduled": "Programada",
       "sending": "Enviando",
+      "stalled": "Detenida",
       "sent": "Enviada",
       "failed": "Fallida",
       "pending": "Pendiente",

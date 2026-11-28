@@ -326,16 +326,12 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         throw new Error(t('notLinkedToAccount'));
       }
 
-      // ── Step 1: Resolve audience contacts ─────────────────────────
+      // ── Step 1: Create broadcast row ─────────────────────────────
+      // Antes de resolver a audiência: a resolução de 8.000+ contatos
+      // leva ~1 min em requisições sequenciais, e qualquer falha ali
+      // (aba fechada, JWT expirado, rede) deixava a campanha sem linha
+      // nenhuma — invisível em Disparos.
       setProgress(5);
-      const contacts = await resolveAudience(payload.audience);
-
-      if (contacts.length === 0) {
-        throw new Error(t('noContactsForAudience'));
-      }
-
-      // ── Step 2: Create broadcast row ──────────────────────────────
-      setProgress(10);
       const { data: broadcast, error: broadcastError } = await supabase
         .from('broadcasts')
         .insert({
@@ -352,7 +348,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             excludeTagIds: payload.audience.excludeTagIds,
           },
           status: 'sending',
-          total_recipients: contacts.length,
+          total_recipients: 0,
           sent_count: 0,
           delivered_count: 0,
           read_count: 0,
@@ -368,6 +364,28 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
             error: broadcastError?.message ?? t('unknownErrorLower'),
           }),
         );
+      }
+
+      // ── Step 2: Resolve audience contacts ────────────────────────
+      // Para 8.000+ contatos são ~90 requisições sequenciais (~1 min).
+      // Se falhar, a linha já existe e vira 'failed' com o motivo.
+      let contacts: Contact[];
+      try {
+        setProgress(10);
+        contacts = await resolveAudience(payload.audience);
+        if (contacts.length === 0) {
+          throw new Error(t('noContactsForAudience'));
+        }
+        await supabase
+          .from('broadcasts')
+          .update({ total_recipients: contacts.length })
+          .eq('id', broadcast.id);
+      } catch (err) {
+        await supabase
+          .from('broadcasts')
+          .update({ status: 'failed', delivery_lease_until: null })
+          .eq('id', broadcast.id);
+        throw err;
       }
 
       // ── Step 3: Insert recipient rows ─────────────────────────────

@@ -16,7 +16,10 @@ import {
 import { Radio, Plus, Loader2 } from 'lucide-react';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
-import { getBroadcastStatus } from '@/lib/broadcast-status';
+import {
+  getBroadcastStatus,
+  type StatusDisplay,
+} from '@/lib/broadcast-status';
 import { formatDate } from '@/lib/i18n/format';
 import { useTranslations } from 'next-intl';
 
@@ -26,6 +29,27 @@ import { useTranslations } from 'next-intl';
  * counts consistent; we just need to surface the freshest snapshot.
  */
 const POLL_INTERVAL_MS = 5_000;
+
+const STALLED_STATUS: StatusDisplay = {
+  label: 'stalled',
+  classes: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+};
+
+/**
+ * `sending` cujo emissor morreu: o lease do wizard expirou e ainda há
+ * destinatários sem envio nem falha. O detalhe já diz "parou no meio";
+ * a lista mostrava "Enviando" pulsando para sempre e 0% de entrega.
+ */
+function isStalledBroadcast(b: Broadcast, now = Date.now()): boolean {
+  if (b.status !== 'sending') return false;
+  const pending =
+    (b.total_recipients ?? 0) - (b.sent_count ?? 0) - (b.failed_count ?? 0);
+  if (pending <= 0) return false;
+  const lease = b.delivery_lease_until
+    ? Date.parse(b.delivery_lease_until)
+    : Number.NaN;
+  return Number.isNaN(lease) || lease < now;
+}
 
 function percent(numerator: number, denominator: number): number {
   if (!denominator) return 0;
@@ -93,7 +117,10 @@ export default function BroadcastsPage() {
   }, []);
 
   const anySending = useMemo(
-    () => broadcasts.some((b) => b.status === 'sending'),
+    () =>
+      broadcasts.some(
+        (b) => b.status === 'sending' && !isStalledBroadcast(b),
+      ),
     [broadcasts],
   );
 
@@ -235,7 +262,9 @@ export default function BroadcastsPage() {
             </TableHeader>
             <TableBody>
               {broadcasts.map((broadcast) => {
-                const status = getBroadcastStatus(broadcast.status);
+                const status = isStalledBroadcast(broadcast)
+                  ? STALLED_STATUS
+                  : getBroadcastStatus(broadcast.status);
                 return (
                   <TableRow
                     key={broadcast.id}

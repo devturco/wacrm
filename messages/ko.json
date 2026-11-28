@@ -1091,6 +1091,7 @@
       "draft": "초안",
       "scheduled": "예약됨",
       "sending": "전송 중",
+      "stalled": "중단됨",
       "sent": "전송됨",
       "failed": "실패",
       "pending": "대기 중",

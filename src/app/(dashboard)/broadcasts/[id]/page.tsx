@@ -89,7 +89,12 @@ function FunnelChart({ steps }: { steps: FunnelStep[] }) {
       <h3 className="mb-4 text-sm font-medium text-foreground">{t('funnel')}</h3>
       <div className="space-y-2">
         {steps.map((step) => {
-          const pctOfMax = Math.max(5, Math.round((step.value / max) * 100));
+          // Zero desenha vazio; o piso de 5% só evita sumir valores
+          // pequenos e não-zero.
+          const pctOfMax =
+            step.value === 0
+              ? 0
+              : Math.max(5, Math.round((step.value / max) * 100));
           const pctOfSent =
             steps[0].value > 0
               ? Math.round((step.value / steps[0].value) * 100)
