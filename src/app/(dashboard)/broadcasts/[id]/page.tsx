@@ -81,7 +81,14 @@ interface FunnelStep {
  * Width is relative to the largest step (typically Sent) so we
  * always render a full bar at the top and proportional tails.
  */
-function FunnelChart({ steps }: { steps: FunnelStep[] }) {
+function FunnelChart({
+  steps,
+  total,
+}: {
+  steps: FunnelStep[];
+  /** Denominador do percentual — o mesmo dos cards, para não brigar. */
+  total: number;
+}) {
   const t = useTranslations('Broadcasts.detail');
   const max = Math.max(...steps.map((s) => s.value), 1);
   return (
@@ -95,10 +102,11 @@ function FunnelChart({ steps }: { steps: FunnelStep[] }) {
             step.value === 0
               ? 0
               : Math.max(5, Math.round((step.value / max) * 100));
-          const pctOfSent =
-            steps[0].value > 0
-              ? Math.round((step.value / steps[0].value) * 100)
-              : 0;
+          // % sobre o total de destinatários, igual aos cards. Antes era
+          // sobre "Enviadas", então um passo cheio aparecia como 100%
+          // mesmo sendo 19% da campanha.
+          const pctOfTotal =
+            total > 0 ? Math.round((step.value / total) * 100) : 0;
           return (
             <div key={step.label} className="flex items-center gap-3">
               <span className="w-20 shrink-0 text-xs text-muted-foreground">
@@ -115,7 +123,7 @@ function FunnelChart({ steps }: { steps: FunnelStep[] }) {
               <span className="w-24 shrink-0 text-right text-xs font-medium tabular-nums text-foreground">
                 {formatNumber(step.value)}
                 <span className="ml-1 font-normal text-muted-foreground">
-                  ({pctOfSent}%)
+                  ({pctOfTotal}%)
                 </span>
               </span>
             </div>
@@ -520,7 +528,7 @@ export default function BroadcastDetailPage() {
         />
       </div>
 
-      <FunnelChart steps={funnelSteps} />
+      <FunnelChart steps={funnelSteps} total={broadcast.total_recipients} />
 
       {/* Recipients Table */}
       <div className="rounded-xl border border-border bg-card">

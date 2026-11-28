@@ -498,6 +498,9 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         const apiRecipients = batch
           .filter((r) => r.contact?.phone)
           .map((r) => ({
+            // O servidor grava o wamid nesta linha assim que a Meta
+            // responde; sem isso a falha rápida chega antes e se perde.
+            recipient_id: r.id,
             phone: r.contact!.phone as string,
             // Read back off the row rather than re-resolved, so this
             // pass and any later resume send identical params.
@@ -525,6 +528,7 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
+                broadcast_id: broadcast.id,
                 recipients: apiRecipients,
                 template_name: payload.template.name,
                 template_language: payload.template.language ?? 'en_US',
@@ -566,21 +570,12 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
               continue;
             }
 
-            // Só avança linha ainda `pending`: o webhook da Meta pode ter
-            // registrado a falha antes de o wamid existir aqui. Sobrescrever
-            // com `sent` escondia o erro e inflava "Enviadas".
-            if (result.status === 'sent') {
-              await supabase
-                .from('broadcast_recipients')
-                .update({
-                  status: 'sent',
-                  sent_at: new Date().toISOString(),
-                  whatsapp_message_id: result.whatsapp_message_id ?? null,
-                  error_message: null,
-                })
-                .eq('id', recipient.id)
-                .eq('status', 'pending');
-            } else {
+            // `sent` já foi gravado pelo servidor junto com o wamid, ainda
+            // nesta requisição — gravar de novo daqui só gastava uma
+            // chamada por destinatário. Falha continua sendo escrita
+            // aqui porque o servidor não marca as linhas que rejeita
+            // antes de enviar (telefone inválido).
+            if (result.status !== 'sent') {
               failedCount++;
               await supabase
                 .from('broadcast_recipients')

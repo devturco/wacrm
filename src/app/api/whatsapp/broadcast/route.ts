@@ -55,6 +55,12 @@ interface BroadcastResult {
  */
 interface NewRecipient {
   phone: string
+  /**
+   * Linha de `broadcast_recipients` dona deste envio. Quando vem junto
+   * com `broadcast_id`, o wamid é gravado aqui mesmo, assim que a Meta
+   * responde — ver o stamp no fim do loop.
+   */
+  recipient_id?: string
   /** Body variable values, one per {{N}}. Legacy field. */
   params?: string[]
   /**
@@ -97,7 +103,10 @@ export async function POST(request: Request) {
       template_name,
       template_language,
       template_params,
+      broadcast_id,
     } = body
+    const broadcastId =
+      typeof broadcast_id === 'string' ? broadcast_id : null
 
     // Normalize to a list of {phone, params} regardless of shape.
     let recipients: NewRecipient[]
@@ -209,6 +218,36 @@ export async function POST(request: Request) {
           }
           lastError = errorMessage
           // retry with next variant
+        }
+      }
+
+      // Grava o wamid assim que a Meta responde. O webhook casa por
+      // whatsapp_message_id; esperar o cliente gravar (fim do lote)
+      // fazia a falha chegar sem linha para atualizar e se perder.
+      if (broadcastId && recipient.recipient_id) {
+        const { error: stampError } = await supabase
+          .from('broadcast_recipients')
+          .update(
+            sentMessageId
+              ? {
+                  status: 'sent',
+                  sent_at: new Date().toISOString(),
+                  whatsapp_message_id: sentMessageId,
+                  error_message: null,
+                }
+              : {
+                  status: 'failed',
+                  error_message: lastError || t('common.unknownError'),
+                }
+          )
+          .eq('id', recipient.recipient_id)
+          .eq('broadcast_id', broadcastId)
+          .eq('status', 'pending')
+        if (stampError) {
+          console.error(
+            '[broadcast] recipient stamp failed:',
+            stampError.message
+          )
         }
       }
 
