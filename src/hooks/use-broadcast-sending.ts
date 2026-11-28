@@ -566,6 +566,9 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
               continue;
             }
 
+            // Só avança linha ainda `pending`: o webhook da Meta pode ter
+            // registrado a falha antes de o wamid existir aqui. Sobrescrever
+            // com `sent` escondia o erro e inflava "Enviadas".
             if (result.status === 'sent') {
               await supabase
                 .from('broadcast_recipients')
@@ -575,7 +578,8 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
                   whatsapp_message_id: result.whatsapp_message_id ?? null,
                   error_message: null,
                 })
-                .eq('id', recipient.id);
+                .eq('id', recipient.id)
+                .eq('status', 'pending');
             } else {
               failedCount++;
               await supabase
@@ -584,7 +588,8 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
                   status: 'failed',
                   error_message: result.error ?? t('unknownError'),
                 })
-                .eq('id', recipient.id);
+                .eq('id', recipient.id)
+                .eq('status', 'pending');
             }
           }
         } catch (err) {
@@ -600,7 +605,8 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
                 status: 'failed',
                 error_message: err instanceof Error ? err.message : t('unknownError'),
               })
-              .eq('id', recipient.id);
+              .eq('id', recipient.id)
+              .eq('status', 'pending');
           }
         }
 
