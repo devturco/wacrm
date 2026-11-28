@@ -90,23 +90,15 @@ function FunnelChart({
   total: number;
 }) {
   const t = useTranslations('Broadcasts.detail');
-  const max = Math.max(...steps.map((s) => s.value), 1);
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <h3 className="mb-4 text-sm font-medium text-foreground">{t('funnel')}</h3>
       <div className="space-y-2">
         {steps.map((step) => {
-          // Zero desenha vazio; o piso de 5% só evita sumir valores
-          // pequenos e não-zero.
-          const pctOfMax =
-            step.value === 0
-              ? 0
-              : Math.max(5, Math.round((step.value / max) * 100));
-          // % sobre o total de destinatários, igual aos cards. Antes era
-          // sobre "Enviadas", então um passo cheio aparecia como 100%
-          // mesmo sendo 19% da campanha.
-          const pctOfTotal =
-            total > 0 ? Math.round((step.value / total) * 100) : 0;
+          // Largura e rótulo sobre o total de destinatários, igual aos
+          // cards. Antes a barra era relativa ao maior passo (Enviadas
+          // sempre cheia) e o % era sobre "Enviadas".
+          const pctOfTotal = total > 0 ? (step.value / total) * 100 : 0;
           return (
             <div key={step.label} className="flex items-center gap-3">
               <span className="w-20 shrink-0 text-xs text-muted-foreground">
@@ -115,7 +107,7 @@ function FunnelChart({
               <div className="h-7 flex-1 rounded-full bg-muted">
                 <div
                   className={`h-7 rounded-full ${step.color} transition-[width] duration-500`}
-                  style={{ width: `${pctOfMax}%` }}
+                  style={{ width: `${pctOfTotal}%` }}
                 />
               </div>
               {/* Fora da barra: o texto contrasta com o fundo do card
@@ -123,7 +115,7 @@ function FunnelChart({
               <span className="w-24 shrink-0 text-right text-xs font-medium tabular-nums text-foreground">
                 {formatNumber(step.value)}
                 <span className="ml-1 font-normal text-muted-foreground">
-                  ({pctOfTotal}%)
+                  ({Math.round(pctOfTotal)}%)
                 </span>
               </span>
             </div>
